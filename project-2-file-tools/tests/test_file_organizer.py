@@ -1,8 +1,10 @@
+import os
+from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from file_organizer import group_by_extension
+from file_organizer import group_by_date, group_by_extension
 
 # Write your own tests here for the functions in file_organizer.py.
 # A few things worth thinking about testing once you get there:
@@ -77,3 +79,56 @@ def test_group_by_extension_skips_directories(create_files):
     nested_dir = create_files.dirs[1]
     assert test_dir not in group["no_extension"]
     assert nested_dir not in group["no_extension"]
+
+
+def test_group_by_date_basic(tmp_path: Path):
+    test_file = tmp_path / "test.txt"
+    test_file.touch()
+    stamp = datetime(2026, 9, 25).timestamp()
+    os.utime(test_file, (stamp, stamp))
+    group = group_by_date([test_file])
+    assert "2026-09" in group
+    assert test_file in group["2026-09"]
+    assert len(group["2026-09"]) == 1
+
+
+def test_group_by_date_multiple_files(tmp_path: Path):
+    test_file = tmp_path / "test.txt"
+    test_file.touch()
+    stamp = datetime(2026, 9, 25).timestamp()
+    os.utime(test_file, (stamp, stamp))
+
+    test_file_2 = tmp_path / "test_2.txt"
+    test_file_2.touch()
+    stamp_2 = datetime(2026, 10, 26).timestamp()
+    os.utime(test_file_2, (stamp_2, stamp_2))
+
+    group = group_by_date([test_file, test_file_2])
+    assert "2026-09" in group
+    assert test_file in group["2026-09"]
+    assert len(group["2026-09"]) == 1
+    assert "2026-10" in group
+    assert test_file_2 in group["2026-10"]
+    assert len(group["2026-10"]) == 1
+
+
+def test_group_by_date_skips_directories(create_files):
+    group = group_by_date(create_files.dirs)
+    assert group == {}
+
+
+def test_group_by_date_multiple_files_same_date(tmp_path: Path):
+    test_file = tmp_path / "test.txt"
+    test_file.touch()
+    stamp = datetime(2026, 9, 25).timestamp()
+    os.utime(test_file, (stamp, stamp))
+
+    test_file_2 = tmp_path / "test_2.txt"
+    test_file_2.touch()
+    stamp_2 = datetime(2026, 9, 25).timestamp()
+    os.utime(test_file_2, (stamp_2, stamp_2))
+
+    group = group_by_date([test_file, test_file_2])
+    assert len(group["2026-09"]) == 2
+    assert test_file in group["2026-09"]
+    assert test_file_2 in group["2026-09"]

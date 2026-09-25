@@ -6,6 +6,7 @@ job, mirroring the pure-logic/IO split used in word_counter.py and Project 1.
 """
 
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 
@@ -38,7 +39,19 @@ def group_by_date(paths: list[Path]) -> dict[str, list[Path]]:
     """Group `paths` into a dict keyed by a date string derived from each file's
     last-modified time (think `Path.stat().st_mtime`), e.g. "2026-07".
     """
-    raise NotImplementedError
+    extension_group = defaultdict(list)
+
+    for file in paths:
+        if not file.is_file():
+            continue
+
+        modified_date = file.stat().st_mtime
+
+        formatted_date = datetime.fromtimestamp(modified_date).strftime("%Y-%m")
+
+        extension_group[formatted_date].append(file)
+
+    return extension_group
 
 
 def plan_moves(
