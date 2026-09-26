@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from file_organizer import group_by_date, group_by_extension
+from file_organizer import group_by_date, group_by_extension, plan_moves
 
 # Write your own tests here for the functions in file_organizer.py.
 # A few things worth thinking about testing once you get there:
@@ -132,3 +132,51 @@ def test_group_by_date_multiple_files_same_date(tmp_path: Path):
     assert len(group["2026-09"]) == 2
     assert test_file in group["2026-09"]
     assert test_file_2 in group["2026-09"]
+
+
+def test_plan_moves_basic(tmp_path: Path):
+    dest_root = tmp_path / "dest"
+    test_file = tmp_path / "test.txt"
+    test_file.touch()
+
+    plan = plan_moves([test_file], dest_root, "extension")
+
+    assert len(plan) == 1
+    assert plan[0][0] == test_file
+    assert plan[0][1] == dest_root / "txt" / "test.txt"
+
+
+def test_plan_moves_invalid_group_by(tmp_path: Path):
+    dest_root = tmp_path / "dest"
+    test_file = tmp_path / "test.txt"
+    test_file.touch()
+
+    with pytest.raises(ValueError):
+        plan_moves([test_file], dest_root, "invalid")
+
+
+def test_plan_moves_date(tmp_path: Path):
+    dest_root = tmp_path / "dest"
+    test_file = tmp_path / "test.txt"
+    test_file.touch()
+    stamp = datetime(2026, 9, 25).timestamp()
+    os.utime(test_file, (stamp, stamp))
+
+    plan = plan_moves([test_file], dest_root, "date")
+
+    assert len(plan) == 1
+    assert plan[0][0] == test_file
+    assert plan[0][1] == dest_root / "2026-09" / "test.txt"
+
+
+def test_plan_moves_nested_sources(create_files: CreatedPaths, tmp_path: Path):
+    dest_root = tmp_path / "dest"
+    plan = plan_moves(create_files.all, dest_root, "extension")
+
+    assert len(plan) == len(create_files.files)
+    for file, dest_path in plan:
+        assert file.name == dest_path.name
+        assert "dest" in str(dest_path)
+
+        if file.name == "sample.txt":
+            assert dest_path == dest_root / "txt" / "sample.txt"

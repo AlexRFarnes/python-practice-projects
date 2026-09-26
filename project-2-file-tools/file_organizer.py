@@ -57,10 +57,21 @@ def group_by_date(paths: list[Path]) -> dict[str, list[Path]]:
 def plan_moves(
     paths: list[Path], dest_root: Path, group_by: str
 ) -> list[tuple[Path, Path]]:
-    """Return a list of (source_path, destination_path) pairs describing the move.
 
-    `group_by` will be either "extension" or "date" — use the matching grouping
-    function above to decide each file's destination subfolder under `dest_root`.
-    This function should not move anything; it just plans.
-    """
-    raise NotImplementedError
+    match group_by:
+        case "extension":
+            group_files = group_by_extension(paths)
+        case "date":
+            group_files = group_by_date(paths)
+        case _:
+            raise ValueError(
+                f"Invalid group_by: {group_by}. Must be 'extension' or 'date'."
+            )
+
+    moves = []
+    for bucket, files in group_files.items():
+        for file in files:
+            dest_path = dest_root / bucket / file.name
+            moves.append((file, dest_path))
+
+    return moves
