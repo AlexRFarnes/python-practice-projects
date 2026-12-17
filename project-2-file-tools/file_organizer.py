@@ -55,7 +55,7 @@ def group_by_date(paths: list[Path]) -> dict[str, list[Path]]:
 
 
 def plan_moves(
-    paths: list[Path], dest_root: Path, group_by: str
+    paths: list[Path], source_root: Path, dest_root: Path, group_by: str
 ) -> list[tuple[Path, Path]]:
 
     match group_by:
@@ -71,7 +71,7 @@ def plan_moves(
     moves = []
     for bucket, files in group_files.items():
         for file in files:
-            dest_path = dest_root / bucket / file.name
+            dest_path = dest_root / bucket / file.relative_to(source_root)
             moves.append((file, dest_path))
 
     return moves
