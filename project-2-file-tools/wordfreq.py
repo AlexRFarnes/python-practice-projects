@@ -55,8 +55,11 @@ def read_text(path: Path, recursive: bool = False) -> str:
 
     text = ""
 
-    if path.is_file() and path.suffix == ".txt":
-        text = path.read_text(encoding="utf-8")
+    if path.is_file():
+        if path.suffix == ".txt":
+            text = path.read_text(encoding="utf-8")
+        else:
+            raise ValueError("The file is not a text file")
     else:
         if recursive:
             text = "\n".join(
@@ -85,6 +88,10 @@ def main() -> None:
         text = read_text(args.path, args.recursive)
     except FileNotFoundError as ex:
         print(ex)
+        return
+    except ValueError as ex:
+        print(ex)
+        return
 
     tokens = tokenize(text)
 
@@ -92,7 +99,8 @@ def main() -> None:
 
     top_n_words = top_n(counter, args.top)
 
-    print(top_n_words)
+    for word, count in top_n_words:
+        print(f"{word}: {count}")
 
 
 if __name__ == "__main__":
