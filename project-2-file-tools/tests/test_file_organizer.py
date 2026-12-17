@@ -33,6 +33,7 @@ def create_files(tmp_path: Path) -> CreatedPaths:
         "test/nested_test/.bashrc",
         "config.yml",
         "test/pyproject.toml",
+        "test/nested_test2/sample.txt",
     ]
 
     dirs = [tmp_path / "test", tmp_path / "test/nested_test"]
@@ -54,7 +55,7 @@ def test_group_by_extension_basic(create_files):
     assert "bak" in group
     assert "toml" in group
     assert "yml" in group
-    assert len(group["txt"]) == 2
+    assert len(group["txt"]) == 3
     assert len(group["md"]) == 1
     assert len(group["toml"]) == 1
     assert len(group["bak"]) == 1
@@ -139,7 +140,7 @@ def test_plan_moves_basic(tmp_path: Path):
     test_file = tmp_path / "test.txt"
     test_file.touch()
 
-    plan = plan_moves([test_file], dest_root, "extension")
+    plan = plan_moves([test_file], tmp_path, dest_root, "extension")
 
     assert len(plan) == 1
     assert plan[0][0] == test_file
@@ -152,7 +153,7 @@ def test_plan_moves_invalid_group_by(tmp_path: Path):
     test_file.touch()
 
     with pytest.raises(ValueError):
-        plan_moves([test_file], dest_root, "invalid")
+        plan_moves([test_file], tmp_path, dest_root, "invalid")
 
 
 def test_plan_moves_date(tmp_path: Path):
@@ -162,7 +163,7 @@ def test_plan_moves_date(tmp_path: Path):
     stamp = datetime(2026, 9, 25).timestamp()
     os.utime(test_file, (stamp, stamp))
 
-    plan = plan_moves([test_file], dest_root, "date")
+    plan = plan_moves([test_file], tmp_path, dest_root, "date")
 
     assert len(plan) == 1
     assert plan[0][0] == test_file
@@ -171,12 +172,19 @@ def test_plan_moves_date(tmp_path: Path):
 
 def test_plan_moves_nested_sources(create_files: CreatedPaths, tmp_path: Path):
     dest_root = tmp_path / "dest"
-    plan = plan_moves(create_files.all, dest_root, "extension")
+    plan = plan_moves(create_files.all, tmp_path, dest_root, "extension")
 
     assert len(plan) == len(create_files.files)
     for file, dest_path in plan:
         assert file.name == dest_path.name
         assert "dest" in str(dest_path)
 
-        if file.name == "sample.txt":
-            assert dest_path == dest_root / "txt" / "sample.txt"
+        if file == tmp_path / "test" / "nested_test" / "sample.txt":
+            assert (
+                dest_path == dest_root / "txt" / "test" / "nested_test" / "sample.txt"
+            )
+
+        if file == tmp_path / "test" / "nested_test2" / "sample.txt":
+            assert (
+                dest_path == dest_root / "txt" / "test" / "nested_test2" / "sample.txt"
+            )
