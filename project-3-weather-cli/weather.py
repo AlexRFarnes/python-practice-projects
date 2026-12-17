@@ -46,7 +46,18 @@ def parse_location(payload: dict) -> Location | None:
     reports that the city was not found.
     https://open-meteo.com/en/docs/geocoding-api
     """
-    raise NotImplementedError
+
+    # check if results is missing or empty
+    results = payload.get("results")
+    if results is None or len(results) == 0:
+        return None
+
+    return Location(
+        results[0].get("name"),
+        results[0].get("latitude"),
+        results[0].get("longitude"),
+        results[0].get("country"),
+    )
 
 
 def parse_forecast(payload: dict) -> Forecast:
@@ -58,4 +69,20 @@ def parse_forecast(payload: dict) -> Forecast:
     each array describes the same day.
     https://open-meteo.com/en/docs
     """
-    raise NotImplementedError
+    forecast = Forecast(
+        payload.get("current").get("temperature_2m"),
+        payload.get("current").get("weather_code"),
+        payload.get("current").get("wind_speed_10m"),
+        [],
+    )
+
+    for i in range(len(payload.get("daily").get("time"))):
+        daily_forecast = DailyForecast(
+            payload.get("daily").get("time")[i],
+            payload.get("daily").get("weather_code")[i],
+            payload.get("daily").get("temperature_2m_min")[i],
+            payload.get("daily").get("temperature_2m_max")[i],
+        )
+        forecast.days.append(daily_forecast)
+
+    return forecast
