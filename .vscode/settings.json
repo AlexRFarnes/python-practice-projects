@@ -1,8 +1,5 @@
 {
-  "python.analysis.extraPaths": ["project-1-todo-cli", "project-2-file-tools"],
+  "python.analysis.extraPaths": ["project-1-todo-cli", "project-2-file-tools", "project-3-weather-cli"],
   "pylint.cwd": "${fileDirname}",
-  "cursorpyright.analysis.extraPaths": [
-    "project-1-todo-cli",
-    "project-2-file-tools"
-  ]
+  "cursorpyright.analysis.extraPaths": ["project-1-todo-cli", "project-2-file-tools", "project-3-weather-cli"]
 }
