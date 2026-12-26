@@ -4,13 +4,47 @@ Fetching JSON belongs here. Turning that JSON into `Location` / `Forecast`
 belongs in `weather.py`.
 """
 
+import requests
 import typer
-from weather import Forecast, Location
+from rich.console import Console
+from rich.table import Table
+from weather import Forecast, Location, parse_forecast, parse_location
 
 # Open-Meteo needs no API key. Geocoding turns a city name into coordinates;
 # the forecast endpoint then takes those coordinates.
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+WEATHER_CODE_TO_DESCRIPTION = {
+    "0": "Clear sky",
+    "1": "Mainly clear",
+    "2": "Partly cloudy",
+    "3": "Overcast",
+    "45": "Fog",
+    "48": "Depositing rime fog",
+    "51": "Light drizzle",
+    "53": "Moderate drizzle",
+    "55": "Dense drizzle",
+    "56": "Light freezing drizzle",
+    "57": "Dense freezing drizzle",
+    "61": "Slight rain",
+    "63": "Moderate rain",
+    "65": "Heavy rain",
+    "66": "Light freezing rain",
+    "67": "Heavy freezing rain",
+    "71": "Slight snowfall",
+    "73": "Moderate snowfall",
+    "75": "Heavy snowfall",
+    "77": "Snow grains",
+    "80": "Slight rain showers",
+    "81": "Moderate rain showers",
+    "82": "Violent rain showers",
+    "85": "Slight snow showers",
+    "86": "Heavy snow showers",
+    "95": "Thunderstorm",
+    "96": "Thunderstorm with slight hail",
+    "97": "Heavy thunderstorm",
+    "99": "Thunderstorm with heavy hail",
+}
 
 
 def get_json(url: str, params: dict) -> dict:
@@ -20,7 +54,9 @@ def get_json(url: str, params: dict) -> dict:
     error, and let network failures and timeouts propagate to the caller.
     https://requests.readthedocs.io/en/latest/user/quickstart/
     """
-    raise NotImplementedError
+    response = requests.get(url, params=params, timeout=10)
+    response.raise_for_status()
+    return response.json()
 
 
 def lookup_city(city: str) -> dict:
@@ -29,7 +65,7 @@ def lookup_city(city: str) -> dict:
     Send the city as the `name` query parameter and cap how many matches come
     back. This returns the payload unchanged; `parse_location` interprets it.
     """
-    raise NotImplementedError
+    return get_json(GEOCODING_URL, {"name": city, "count": 1})
 
 
 def lookup_forecast(latitude: float, longitude: float, days: int) -> dict:
@@ -39,7 +75,16 @@ def lookup_forecast(latitude: float, longitude: float, days: int) -> dict:
     of daily weather code and min/max temperature. Pass `latitude` and
     `longitude` from the `Location` you already parsed.
     """
-    raise NotImplementedError
+    return get_json(
+        FORECAST_URL,
+        {
+            "latitude": latitude,
+            "longitude": longitude,
+            "current": ["temperature_2m", "weather_code", "wind_speed_10m"],
+            "daily": ["weather_code", "temperature_2m_max", "temperature_2m_min"],
+            "forecast_days": days,
+        },
+    )
 
 
 def render(location: Location, forecast: Forecast) -> None:
@@ -50,7 +95,30 @@ def render(location: Location, forecast: Forecast) -> None:
     map it to a short label if you want the table to read as words.
     https://rich.readthedocs.io/en/stable/tables.html
     """
-    raise NotImplementedError
+    console = Console()
+
+    console.print(f"{location.name}, {location.country}")
+    console.print(f"Current temperature: {forecast.temperature}°C")
+    console.print(f"Current wind speed: {forecast.wind_speed} km/h")
+    console.print(
+        f"Current weather: {WEATHER_CODE_TO_DESCRIPTION.get(str(forecast.weather_code), 'Unknown weather code')}"
+    )
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("Date")
+    table.add_column("Conditions")
+    table.add_column("Low")
+    table.add_column("High")
+    for day in forecast.days:
+        table.add_row(
+            day.date,
+            WEATHER_CODE_TO_DESCRIPTION.get(
+                str(day.weather_code), "Unknown weather code"
+            ),
+            f"{day.temp_min}°C",
+            f"{day.temp_max}°C",
+        )
+
+    console.print(table)
 
 
 def forecast(
@@ -64,7 +132,18 @@ def forecast(
     Look up the city, parse a `Location`, and stop with a clear message when
     that returns `None`. Otherwise fetch the forecast, parse it, and render it.
     """
-    raise NotImplementedError
+    try:
+        payload = lookup_city(city)
+        location = parse_location(payload)
+        if location is None:
+            typer.echo(f"City {city} not found")
+            return
+
+        payload = lookup_forecast(location.latitude, location.longitude, days)
+        forecast = parse_forecast(payload)
+        render(location, forecast)
+    except requests.exceptions.RequestException as e:
+        typer.echo(f"Error: {e}")
 
 
 def main() -> None:
