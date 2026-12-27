@@ -1,0 +1,22 @@
+[project]
+name = "project-4-todo-tui"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "textual>=8.2.8",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.pylint.MAIN]
+# Lets pylint resolve local imports (e.g. `from tasks import ...` in tests/)
+# regardless of which file/subfolder it's invoked from, by adding this
+# pyproject.toml's own directory to sys.path.
+init-hook = 'import sys, os; from pylint.config import find_default_config_files; cfgs = list(find_default_config_files()); sys.path.insert(0, os.path.dirname(str(cfgs[0]))) if cfgs else None'
+
